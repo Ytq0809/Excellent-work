@@ -1,0 +1,56 @@
+services:
+  # ========== 智能客服系统 API ==========
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: smart-cs-api
+    restart: always
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+    ports:
+      - "8000:8000"
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-sk-8289ed32fb4d422dac006036a8e8d791}
+      - OPENAI_API_BASE=https://api.deepseek.com
+      - MODEL_NAME=deepseek-chat
+      - CHROMA_PERSIST_DIR=./data/chroma_db
+    volumes:
+      - chroma-data:/app/data/chroma_db
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # ========== 前端 ==========
+  frontend:
+    image: nginx:alpine
+    container_name: smart-cs-frontend
+    restart: always
+    ports:
+      - "8080:80"
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+    depends_on:
+      - api
+
+  # ========== Nginx 反向代理（可选：合并前后端到同一端口） ==========
+  # 取消注释以下服务以使用统一端口 80 访问
+  # nginx:
+  #   image: nginx:alpine
+  #   container_name: smart-cs-gateway
+  #   restart: always
+  #   ports:
+  #     - "80:80"
+  #   volumes:
+  #     - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+  #   depends_on:
+  #     - api
+  #     - frontend
+
+volumes:
+  chroma-data:
